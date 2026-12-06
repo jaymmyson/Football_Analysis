@@ -1,10 +1,12 @@
+# app.py
+# The Streamlit front-end. It only READS what weekly_update.py produced.
+# Run with:  streamlit run app.py
 
 import datetime as dt
 import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
-import os
 
 from football_pipeline import load_played, build_features
 
@@ -13,12 +15,16 @@ st.set_page_config(page_title="Football Predictor", page_icon="⚽", layout="wid
 LOG_PATH = "data/predictions_log.csv"
 MODEL_PATH = "models/latest.joblib"
 
+
 # ------------------------------------------------------------------
 # 1. LOADING FUNCTIONS
+# @st.cache_data remembers results so the app doesn't redo slow work on
+# every click. ttl=600 means "forget after 10 minutes", so fresh data appears.
 # ------------------------------------------------------------------
 @st.cache_data(ttl=600)
 def get_played():
     return load_played()
+
 
 @st.cache_data(ttl=600)
 def get_ratings_table():
@@ -43,18 +49,21 @@ def get_ratings_table():
     )
     return table.sort_values("Elo", ascending=False).reset_index(drop=True)
 
-@st.cache_resource(ttl=600)
+
+@st.cache_resource(ttl=600)   # cache_resource is for objects like models
 def get_model():
     try:
         return joblib.load(MODEL_PATH)
     except FileNotFoundError:
         return None
 
+
 def get_log():
     try:
         return pd.read_csv(LOG_PATH, parse_dates=["Date"])
     except FileNotFoundError:
         return None
+
 
 def predict_matchup(home, away, bundle):
     """Predict any hypothetical match using the same pipeline as the weekly script."""
@@ -70,6 +79,7 @@ def predict_matchup(home, away, bundle):
     model = bundle["model"]
     probs = model.predict_proba(row[bundle["features"]])[0]
     return dict(zip(model.classes_, probs)), row.iloc[0]
+
 
 # ------------------------------------------------------------------
 # 2. PAGE HEADER + SIDEBAR
@@ -117,41 +127,36 @@ with tab1:
             if league != "All":
                 upcoming = upcoming[upcoming["League"] == league]
 
-            if not upcoming.empty:
-                # The model's top pick for each match
-                probs = upcoming[["P_A", "P_D", "P_H"]].values      # order: Away, Draw, Home
-                best = probs.argmax(axis=1)
-                upcoming["Pick"] = [[a, "Draw", h][i] for a, h, i in
-                                    zip(upcoming["AwayTeam"], upcoming["HomeTeam"], best)]
+            # The model's top pick for each match
+            probs = upcoming[["P_A", "P_D", "P_H"]].values      # order: Away, Draw, Home
+            best = probs.argmax(axis=1)
+            upcoming["Pick"] = [[a, "Draw", h][i] for a, h, i in
+                                zip(upcoming["AwayTeam"], upcoming["HomeTeam"], best)]
 
-                show = pd.DataFrame({
-                    "Date": upcoming["Date"].dt.date,
-                    "League": upcoming["League"],
-                    "Match": upcoming["HomeTeam"] + " vs " + upcoming["AwayTeam"],
-                    "Home win": upcoming["P_H"] * 100,
-                    "Draw": upcoming["P_D"] * 100,
-                    "Away win": upcoming["P_A"] * 100,
-                    "Pick": upcoming["Pick"],
-                }).sort_values(["Date", "League"])
+            show = pd.DataFrame({
+                "Date": upcoming["Date"].dt.date,
+                "League": upcoming["League"],
+                "Match": upcoming["HomeTeam"] + " vs " + upcoming["AwayTeam"],
+                "Home win": upcoming["P_H"] * 100,
+                "Draw": upcoming["P_D"] * 100,
+                "Away win": upcoming["P_A"] * 100,
+                "Pick": upcoming["Pick"],
+            }).sort_values(["Date", "League"])
 
-                pct = st.column_config.ProgressColumn(
-                    format="%.0f%%", min_value=0, max_value=100)
-                st.dataframe(
-                    show, hide_index=True, use_container_width=True,
-                    column_config={"Home win": pct, "Draw": pct, "Away win": pct},
-                )
-            else:
-                st.write("No matches found for selected league.")
+            pct = st.column_config.ProgressColumn(
+                format="%.0f%%", min_value=0, max_value=100)
+            st.dataframe(
+                show, hide_index=True, use_container_width=True,
+                column_config={"Home win": pct, "Draw": pct, "Away win": pct},
+            )
 
 # ------------------------------------------------------------------
 # 4. TAB 2: TEAM STRENGTH (Elo)
 # ------------------------------------------------------------------
 with tab2:
     ratings_table = get_ratings_table()
-    # Filter out NaN values from leagues
-    unique_leagues = sorted([lg for lg in ratings_table["League"].unique() if pd.notna(lg)])
     league = st.selectbox(
-        "League", ["All"] + unique_leagues, key="elo_league")
+        "League", ["All"] + sorted(ratings_table["League"].unique()), key="elo_league")
     view = ratings_table if league == "All" else ratings_table[ratings_table["League"] == league]
 
     col_a, col_b = st.columns([1, 1])
@@ -163,7 +168,7 @@ with tab2:
                "beating a strong team moves it more.")
 
 # ------------------------------------------------------------------
-# 5. TAB 3: REPORT CARD
+# 5. TAB 3: REPORT CARD (how good have past predictions been?)
 # ------------------------------------------------------------------
 with tab3:
     scored = None if log is None else log.dropna(subset=["Actual"]).copy()
@@ -206,49 +211,34 @@ with tab3:
                 hide_index=True, use_container_width=True)
 
 # ------------------------------------------------------------------
-# 6. TAB 4: MATCH-UP PREDICTOR
+# 6. TAB 4: MATCH-UP PREDICTOR (any two teams)
 # ------------------------------------------------------------------
 with tab4:
     if bundle is None:
         st.info("Train a model first by running weekly_update.py.")
     else:
         table = get_ratings_table()
-        # Filter out NaN leagues
-        unique_mu_leagues = sorted([lg for lg in table["League"].unique() if pd.notna(lg)])
+        league = st.selectbox("League", sorted(table["League"].unique()), key="mu_league")
+        teams = sorted(table[table["League"] == league]["Team"])
 
-        # If no explicit leagues remain, just use "All" or fallback
-        if unique_mu_leagues:
-            league = st.selectbox("League", unique_mu_leagues, key="mu_league")
-            teams = sorted(table[table["League"] == league]["Team"])
-        else:
-            st.write("No leagues found, showing all teams:")
-            teams = sorted(table["Team"])
+        c1, c2 = st.columns(2)
+        home = c1.selectbox("Home team", teams, key="mu_home")
+        away = c2.selectbox("Away team", teams, index=1, key="mu_away")
 
-        if teams:
-            c1, c2 = st.columns(2)
-            home = c1.selectbox("Home team", teams, key="mu_home")
-            away = c2.selectbox("Away team", teams, index=min(1, len(teams)-1), key="mu_away")
+        if home == away:
+            st.warning("Pick two different teams.")
+        elif st.button("Predict this match"):
+            with st.spinner("Crunching numbers..."):
+                p, row = predict_matchup(home, away, bundle)
 
-            if home == away:
-                st.warning("Pick two different teams.")
-            else:
-                if st.button("Predict this match"):
-                    with st.spinner("Crunching numbers..."):
-                        p, row = predict_matchup(home, away, bundle)
+            r1, r2, r3 = st.columns(3)
+            r1.metric(f"{home} win", f"{p['H']:.0%}")
+            r2.metric("Draw", f"{p['D']:.0%}")
+            r3.metric(f"{away} win", f"{p['A']:.0%}")
 
-                    r1, r2, r3 = st.columns(3)
-                    r1.metric(f"{home} win", f"{p['H']:.0%}")
-                    r2.metric("Draw", f"{p['D']:.0%}")
-                    r3.metric(f"{away} win", f"{p['A']:.0%}")
+            st.bar_chart(pd.Series(
+                {f"{home} win": p["H"], "Draw": p["D"], f"{away} win": p["A"]}))
 
-                    st.bar_chart(pd.Series(
-                        {f"{home} win": p["H"], "Draw": p["D"], f"{away} win": p["A"]}))
-
-                    st.write(f"**Elo:** {home} {row['home_elo']:.0f} vs {away} {row['away_elo']:.0f}  
-"
-                             f"**Points per game, last 5:** {home} {row['home_form_Pts']:.1f} vs "
-                             f"{away} {row['away_form_Pts']:.1f}  
-"
-                             f"**Previous meetings used:** {int(row['h2h_games'])}")
-        else:
-            st.warning("No teams available for match-up selection.")
+            st.write(f"**Elo:** {home} {row['home_elo']:.0f} vs {away} {row['away_elo']:.0f}")
+            st.write(f"**Points per game, last 5:** {home} {row['home_form_Pts']:.1f} vs {away} {row['away_form_Pts']:.1f}")
+            st.write(f"**Previous meetings used:** {int(row['h2h_games'])}")
