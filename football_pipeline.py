@@ -140,11 +140,30 @@ def build_features(df):
     form_cols = list(form.columns)
     long = long.join(form)
 
-    def attach(d, side, team_col):
-        renamed = {c: f"{side}_{c}" for c in form_cols}
-        part = long[["MatchID", "Team"] + form_cols].rename(
-            columns={"Team": team_col, **renamed})
-        return d.merge(part, on=["MatchID", team_col], how="left")
+   def attach(d, side, team_col):
+    renamed = {c: f"{side}_{c}" for c in form_cols}
+
+    part = long[["MatchID", "Team"] + form_cols].rename(
+        columns={"Team": team_col, **renamed}
+    )
+
+    print(f"\nChecking {side} team statistics:")
+    print("Input rows:", len(d))
+    print("Statistics rows:", len(part))
+    print("Unique MatchID and team combinations:",
+          part[["MatchID", team_col]].drop_duplicates().shape[0])
+    print("Duplicate combinations:",
+          part.duplicated(["MatchID", team_col]).sum())
+
+    result = d.merge(
+        part,
+        on=["MatchID", team_col],
+        how="left"
+    )
+
+    print("Rows after merge:", len(result))
+
+    return result
 
     df = attach(df, "home", "HomeTeam")
     df = attach(df, "away", "AwayTeam")
