@@ -1,3 +1,6 @@
+# football_pipeline.py
+# Reusable building blocks: load results, load fixtures, build features.
+# (This is Step 2 + Step 3 packaged as functions.)
 
 import glob
 import os
@@ -13,18 +16,32 @@ KEEP = ["Div", "Date", "HomeTeam", "AwayTeam",
 
 START_ELO, K, HOME_ADV, CARRY_OVER = 1500, 20, 65, 0.75
 
+
 def season_of(d):
+    # Aug-Dec 2026 and Jan-May 2027 both belong to season 2026
     return d.year if d.month >= 7 else d.year - 1
 
+
 def load_played(folder="data/raw"):
+    """Read every CSV in the folder -> one clean table of PLAYED matches."""
+    # Look for the folder next to this file (this also works on Streamlit Cloud)
+    base = os.path.dirname(os.path.abspath(__file__))
+    folder_path = os.path.join(base, folder)
+
+    # Find .csv files in the folder (and subfolders), ignoring upper/lower case
+    files = []
+    for root, _, names in os.walk(folder_path):
+        for name in names:
+            if name.lower().endswith(".csv"):
+                files.append(os.path.join(root, name))
+
+    if not files:
+        raise FileNotFoundError(
+            f"No CSV files found in '{folder_path}'. "
+            f"Items in the project root: {sorted(os.listdir(base))}")
+
     tables = []
-    # Check standard directory as well as the root folder where CSVs are
-    csv_files = glob.glob(f"{folder}/*.csv")
-    if not csv_files:
-        csv_files = glob.glob("*.csv")
-    for f in csv_files:
-        if f == "data/fixtures.csv":
-            continue
+    for f in files:
         data = pd.read_csv(f, encoding="latin-1").reindex(columns=KEEP)
         tables.append(data.dropna(subset=["FTR", "HomeTeam"]))
     df = pd.concat(tables, ignore_index=True)
@@ -35,30 +52,39 @@ def load_played(folder="data/raw"):
     df["FTAG"] = df["FTAG"].astype(int)
     return df.sort_values("Date").reset_index(drop=True)
 
+
 def load_fixtures(path="data/fixtures.csv"):
+    """Read upcoming matches (no results yet). Returns None if no file."""
     if not os.path.exists(path):
         return None
     fx = pd.read_csv(path, encoding="latin-1")
     fx = fx.reindex(columns=["Div", "Date", "HomeTeam", "AwayTeam"])
     fx = fx.dropna(subset=["Date", "HomeTeam", "AwayTeam"])
-    fx = fx[fx["Div"].isin(LEAGUE_NAMES)].copy()
+    fx = fx[fx["Div"].isin(LEAGUE_NAMES)].copy()      # keep our 5 leagues only
     fx["League"] = fx["Div"].map(LEAGUE_NAMES)
     fx["Date"] = pd.to_datetime(fx["Date"], dayfirst=True, format="mixed")
     return fx.reset_index(drop=True)
 
+
 def build_features(df):
+    """
+    df holds PLAYED matches and (optionally) UPCOMING fixtures (FTR is blank).
+    Upcoming matches get features from everything played so far,
+    but they never change ratings or history (they have no result yet).
+    """
     df = df.sort_values("Date", kind="stable").reset_index(drop=True)
     df["Season"] = df["Date"].apply(season_of)
     df["MatchID"] = df.index
 
+    # ---------- Elo + head-to-head ----------
     ratings, h2h_history, current_season = {}, {}, None
     elo_home, elo_away, h2h_games, h2h_winrate, h2h_gd = [], [], [], [], []
 
     for row in df.itertuples():
         home, away = row.HomeTeam, row.AwayTeam
-        has_result = isinstance(row.FTR, str)
+        has_result = isinstance(row.FTR, str)      # fixtures have a blank result
 
-        if row.Season != current_season:
+        if row.Season != current_season:           # new season: partial reset
             for t in ratings:
                 ratings[t] = CARRY_OVER * ratings[t] + (1 - CARRY_OVER) * START_ELO
             current_season = row.Season
@@ -79,7 +105,7 @@ def build_features(df):
         h2h_winrate.append(wins / len(past) if past else 0.33)
         h2h_gd.append(np.mean(gds) if past else 0.0)
 
-        if has_result:
+        if has_result:                             # only learn from real results
             exp_home = 1 / (1 + 10 ** ((r_away - (r_home + HOME_ADV)) / 400))
             actual = {"H": 1.0, "D": 0.5, "A": 0.0}[row.FTR]
             change = K * (actual - exp_home)
@@ -93,6 +119,7 @@ def build_features(df):
     df["h2h_home_winrate"] = h2h_winrate
     df["h2h_avg_gd"] = h2h_gd
 
+    # ---------- Rolling form (last 5 matches) ----------
     home_rows = pd.DataFrame({
         "MatchID": df.MatchID, "Date": df.Date, "Team": df.HomeTeam,
         "GF": df.FTHG, "GA": df.FTAG, "SOT": df.HST, "SOTA": df.AST,
@@ -118,6 +145,7 @@ def build_features(df):
     df = attach(df, "home", "HomeTeam")
     df = attach(df, "away", "AwayTeam")
     return df, ratings
+
 
 def feature_columns(df):
     cols = ["home_elo", "away_elo", "elo_diff",
