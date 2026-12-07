@@ -128,7 +128,11 @@ def build_features(df):
         "MatchID": df.MatchID, "Date": df.Date, "Team": df.AwayTeam,
         "GF": df.FTAG, "GA": df.FTHG, "SOT": df.AST, "SOTA": df.HST,
         "Pts": df.FTR.map({"A": 3, "D": 1, "H": 0})})
-    long = pd.concat([home_rows, away_rows]).sort_values(["Team", "Date", "MatchID"])
+    long = (
+    pd.concat([home_rows, away_rows])
+    .sort_values(["Team", "Date", "MatchID"])
+    .reset_index(drop=True)
+)
 
     stats = ["GF", "GA", "SOT", "SOTA", "Pts"]
     form = long.groupby("Team")[stats].transform(
