@@ -120,9 +120,29 @@ def build_features(df):
     df["h2h_avg_gd"] = h2h_gd
 
     # ---------- Rolling form (last 5 matches) ----------
+    
     home_rows = pd.DataFrame({
-        "MatchID": df.MatchID, "Date": df.Date, "Team": df.HomeTeam,
-        
+        "MatchID": df.MatchID,
+        "Date": df.Date,
+        "Team": df.HomeTeam,
+        "GF": df.FTHG,
+        "GA": df.FTAG,
+        "SOT": df.HST,
+        "SOTA": df.AST,
+        "Pts": df.FTR.map({"H": 3, "D": 1, "A": 0})
+    })
+
+    away_rows = pd.DataFrame({
+        "MatchID": df.MatchID,
+        "Date": df.Date,
+        "Team": df.AwayTeam,
+        "GF": df.FTAG,
+        "GA": df.FTHG,
+        "SOT": df.AST,
+        "SOTA": df.HST,
+        "Pts": df.FTR.map({"A": 3, "D": 1, "H": 0})
+    })
+
     long = (
         pd.concat([home_rows, away_rows])
         .sort_values(["Team", "Date", "MatchID"])
@@ -161,20 +181,13 @@ def build_features(df):
             part,
             on=["MatchID", team_col],
             how="left"
-    )
+        )
 
-    print("Rows after merge:", len(result))
+        print("Rows after merge:", len(result))
 
-    return result
+        return result
 
     df = attach(df, "home", "HomeTeam")
     df = attach(df, "away", "AwayTeam")
+
     return df, ratings
-
-
-def feature_columns(df):
-    cols = ["home_elo", "away_elo", "elo_diff",
-            "h2h_games", "h2h_home_winrate", "h2h_avg_gd"]
-    cols += [c for c in df.columns
-             if c.startswith("home_form_") or c.startswith("away_form_")]
-    return cols
