@@ -122,43 +122,45 @@ def build_features(df):
     # ---------- Rolling form (last 5 matches) ----------
     home_rows = pd.DataFrame({
         "MatchID": df.MatchID, "Date": df.Date, "Team": df.HomeTeam,
-        "GF": df.FTHG, "GA": df.FTAG, "SOT": df.HST, "SOTA": df.AST,
-        "Pts": df.FTR.map({"H": 3, "D": 1, "A": 0})})
-    away_rows = pd.DataFrame({
-        "MatchID": df.MatchID, "Date": df.Date, "Team": df.AwayTeam,
-        "GF": df.FTAG, "GA": df.FTHG, "SOT": df.AST, "SOTA": df.HST,
-        "Pts": df.FTR.map({"A": 3, "D": 1, "H": 0})})
+        
     long = (
-    pd.concat([home_rows, away_rows])
-    .sort_values(["Team", "Date", "MatchID"])
-    .reset_index(drop=True)
-)
+        pd.concat([home_rows, away_rows])
+        .sort_values(["Team", "Date", "MatchID"])
+        .reset_index(drop=True)
+    )
 
     stats = ["GF", "GA", "SOT", "SOTA", "Pts"]
+
     form = long.groupby("Team")[stats].transform(
-        lambda s: s.shift(1).rolling(5, min_periods=1).mean()).add_prefix("form_")
+        lambda s: s.shift(1).rolling(5, min_periods=1).mean()
+    ).add_prefix("form_")
+
     form_cols = list(form.columns)
     long = long.join(form)
 
-   def attach(d, side, team_col):
-    renamed = {c: f"{side}_{c}" for c in form_cols}
+    def attach(d, side, team_col):
+        renamed = {c: f"{side}_{c}" for c in form_cols}
 
-    part = long[["MatchID", "Team"] + form_cols].rename(
-        columns={"Team": team_col, **renamed}
-    )
+        part = long[["MatchID", "Team"] + form_cols].rename(
+            columns={"Team": team_col, **renamed}
+        )
 
-    print(f"\nChecking {side} team statistics:")
-    print("Input rows:", len(d))
-    print("Statistics rows:", len(part))
-    print("Unique MatchID and team combinations:",
-          part[["MatchID", team_col]].drop_duplicates().shape[0])
-    print("Duplicate combinations:",
-          part.duplicated(["MatchID", team_col]).sum())
+        print(f"\nChecking {side} team statistics:")
+        print("Input rows:", len(d))
+        print("Statistics rows:", len(part))
+        print(
+            "Unique MatchID and team combinations:",
+            part[["MatchID", team_col]].drop_duplicates().shape[0]
+        )
+        print(
+            "Duplicate combinations:",
+            part.duplicated(["MatchID", team_col]).sum()
+        )
 
-    result = d.merge(
-        part,
-        on=["MatchID", team_col],
-        how="left"
+        result = d.merge(
+            part,
+            on=["MatchID", team_col],
+            how="left"
     )
 
     print("Rows after merge:", len(result))
