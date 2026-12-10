@@ -20,16 +20,35 @@ os.makedirs(DATA_DIR, exist_ok=True)
 
 print("Downloading upcoming fixtures...")
 
-df = pd.read_csv(URL, encoding="latin-1")
+df = pd.read_csv(URL, encoding="utf-8-sig")
+
+# Clean column names and handle different capitalisation
+df.columns = [
+    str(col).replace("\ufeff", "").strip().lower()
+    for col in df.columns
+]
+
+# Standardise the required column names
+column_map = {
+    "div": "Div",
+    "date": "Date",
+    "hometeam": "HomeTeam",
+    "awayteam": "AwayTeam",
+}
+
+df = df.rename(columns=column_map)
 
 required = ["Div", "Date", "HomeTeam", "AwayTeam"]
 missing = [col for col in required if col not in df.columns]
 
 if missing:
-    raise ValueError(f"Missing columns in source: {missing}")
+    print("Columns received:", df.columns.tolist())
+    raise ValueError(f"Missing columns: {missing}")
 
 df = df[required].copy()
-df = df[df["Div"].isin(LEAGUES)].copy()
+
+df["Div"] = df["Div"].astype(str).str.strip()
+df = df[df["Div"].isin(LEAGUES)]
 
 df["Date"] = pd.to_datetime(
     df["Date"], dayfirst=True, errors="coerce"
@@ -44,14 +63,17 @@ df = df.drop_duplicates(
 
 df = df.sort_values(["Date", "Div"])
 
-df.to_csv(FIXTURES_PATH, index=False, date_format="%d/%m/%Y")
+if df.empty:
+    raise ValueError("No upcoming fixtures were found.")
+
+df.to_csv(
+    FIXTURES_PATH,
+    index=False,
+    date_format="%d/%m/%Y"
+)
 
 print("Fixtures saved:", FIXTURES_PATH)
 print("Total fixtures:", len(df))
 print("\nFixtures by league:")
 print(df["Div"].map(LEAGUES).value_counts())
-
-if df.empty:
-    raise ValueError("No upcoming fixtures were downloaded.")
-
 print("\nDownload completed successfully.")
