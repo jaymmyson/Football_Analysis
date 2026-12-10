@@ -22,7 +22,6 @@ def season_of(d):
     return d.year if d.month >= 7 else d.year - 1
 
 
-
 def load_played(folder="data/raw"):
     """Read every CSV in the folder -> one clean table of PLAYED matches."""
 
@@ -54,6 +53,9 @@ def load_played(folder="data/raw"):
     print("ACTUAL DIV CODES:", df["Div"].value_counts().to_dict())
     df["League"] = df["Div"].map(LEAGUE_NAMES)
 
+
+
+    
     print("UNMATCHED DIV:", sorted(
         set(df["Div"].dropna()) - set(LEAGUE_NAMES.keys())
     ))
