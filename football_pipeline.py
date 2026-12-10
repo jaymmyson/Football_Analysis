@@ -45,6 +45,10 @@ def load_played(folder="data/raw"):
         data = pd.read_csv(f, encoding="latin-1").reindex(columns=KEEP)
         tables.append(data.dropna(subset=["FTR", "HomeTeam"]))
     df = pd.concat(tables, ignore_index=True)
+    print("DIV VALUES:", sorted(df["Div"].dropna().astype(str).unique()))
+print("UNMATCHED DIV:", sorted(
+    set(df["Div"].dropna().astype(str).str.strip()) - set(LEAGUE_NAMES.keys())
+))
     df["League"] = df["Div"].map(LEAGUE_NAMES)
     df["Date"] = pd.to_datetime(df["Date"], dayfirst=True, format="mixed")
     df = df.drop_duplicates(subset=["Date", "HomeTeam", "AwayTeam"])
