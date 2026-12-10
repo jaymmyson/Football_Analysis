@@ -51,6 +51,7 @@ def load_played(folder="data/raw"):
     print("DIV VALUES:", sorted(df["Div"].dropna().astype(str).unique()))
 
     df["Div"] = df["Div"].astype(str).str.strip()
+    print("ACTUAL DIV CODES:", df["Div"].value_counts().to_dict())
     df["League"] = df["Div"].map(LEAGUE_NAMES)
 
     print("UNMATCHED DIV:", sorted(
