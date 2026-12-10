@@ -61,6 +61,8 @@ def load_played(folder="data/raw"):
     ))
 
     df = df.dropna(subset=["League"])
+    print("MATCHES AFTER LEAGUE FILTER:", len(df))
+print("COLUMNS:", df.columns.tolist())
     df["Date"] = pd.to_datetime(df["Date"], dayfirst=True, format="mixed")
     df = df.drop_duplicates(subset=["Date", "HomeTeam", "AwayTeam"])
     df["FTHG"] = df["FTHG"].astype(int)
