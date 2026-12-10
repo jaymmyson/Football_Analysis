@@ -47,6 +47,15 @@ if missing:
 
 df = df[required].copy()
 
+print("\nRAW FIXTURE COUNT:", len(df))
+print("LEAGUE CODES:", df["Div"].unique())
+
+print("\nSAMPLE DATES:")
+print(df["Date"].head(10).to_list())
+
+print("\nCURRENT DATE:")
+print(pd.Timestamp.today().normalize())
+
 df["Div"] = df["Div"].astype(str).str.strip()
 df = df[df["Div"].isin(LEAGUES)]
 
