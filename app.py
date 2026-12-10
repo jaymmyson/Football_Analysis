@@ -27,27 +27,31 @@ def get_played():
 
 
 @st.cache_data(ttl=600)
+
 def get_ratings_table():
-    """Current Elo for every team that has played this season."""
+    """Return current team ratings organised by league."""
     played = get_played()
+
     _, ratings = build_features(played)
 
-    # Work out where the current season started (1 July of the right year)
-    latest = played["Date"].max()
-    year = latest.year if latest.month >= 7 else latest.year - 1
-    recent = played[played["Date"] >= pd.Timestamp(year=year, month=7, day=1)]
-
-    # Which league does each current team play in?
-    team_league = {}
-    for r in recent.itertuples():
-        team_league[r.HomeTeam] = r.League
-        team_league[r.AwayTeam] = r.League
-
-    table = pd.DataFrame(
-        [{"Team": t, "League": lg, "Elo": round(ratings[t])}
-         for t, lg in team_league.items()]
+    home_teams = played[["League", "HomeTeam"]].rename(
+        columns={"HomeTeam": "Team"}
     )
-    return table.sort_values("Elo", ascending=False).reset_index(drop=True)
+
+    away_teams = played[["League", "AwayTeam"]].rename(
+        columns={"AwayTeam": "Team"}
+    )
+
+    table = pd.concat(
+        [home_teams, away_teams],
+        ignore_index=True
+    ).drop_duplicates()
+
+    table["Elo"] = table["Team"].map(ratings).fillna(1500)
+
+    return table.sort_values(
+        ["League", "Team"]
+    ).reset_index(drop=True)
 
 
 @st.cache_resource(ttl=600)   # cache_resource is for objects like models
