@@ -22,13 +22,13 @@ def season_of(d):
     return d.year if d.month >= 7 else d.year - 1
 
 
+
 def load_played(folder="data/raw"):
     """Read every CSV in the folder -> one clean table of PLAYED matches."""
-    # Look for the folder next to this file (this also works on Streamlit Cloud)
+
     base = os.path.dirname(os.path.abspath(__file__))
     folder_path = os.path.join(base, folder)
 
-    # Find .csv files in the folder (and subfolders), ignoring upper/lower case
     files = []
     for root, _, names in os.walk(folder_path):
         for name in names:
@@ -38,30 +38,33 @@ def load_played(folder="data/raw"):
     if not files:
         raise FileNotFoundError(
             f"No CSV files found in '{folder_path}'. "
-            f"Items in the project root: {sorted(os.listdir(base))}")
+            f"Items in the project root: {sorted(os.listdir(base))}"
+        )
 
     tables = []
     for f in files:
         data = pd.read_csv(f, encoding="latin-1").reindex(columns=KEEP)
         tables.append(data.dropna(subset=["FTR", "HomeTeam"]))
-   df = pd.concat(tables, ignore_index=True)
 
-print("DIV VALUES:", sorted(df["Div"].dropna().astype(str).unique()))
+    df = pd.concat(tables, ignore_index=True)
 
-df["Div"] = df["Div"].astype(str).str.strip()
-df["League"] = df["Div"].map(LEAGUE_NAMES)
+    print("DIV VALUES:", sorted(df["Div"].dropna().astype(str).unique()))
 
-print("UNMATCHED DIV:", sorted(
-    set(df["Div"].dropna()) - set(LEAGUE_NAMES.keys())
-))
+    df["Div"] = df["Div"].astype(str).str.strip()
+    df["League"] = df["Div"].map(LEAGUE_NAMES)
 
-df = df.dropna(subset=["League"])
-df["Date"] = pd.to_datetime(df["Date"], dayfirst=True, format="mixed")
-df = df.drop_duplicates(subset=["Date", "HomeTeam", "AwayTeam"])
-df["FTHG"] = df["FTHG"].astype(int)
-df["FTAG"] = df["FTAG"].astype(int)
+    print("UNMATCHED DIV:", sorted(
+        set(df["Div"].dropna()) - set(LEAGUE_NAMES.keys())
+    ))
 
-return df.sort_values("Date").reset_index(drop=True)
+    df = df.dropna(subset=["League"])
+    df["Date"] = pd.to_datetime(df["Date"], dayfirst=True, format="mixed")
+    df = df.drop_duplicates(subset=["Date", "HomeTeam", "AwayTeam"])
+    df["FTHG"] = df["FTHG"].astype(int)
+    df["FTAG"] = df["FTAG"].astype(int)
+
+    return df.sort_values("Date").reset_index(drop=True)
+
 
 
 def load_fixtures(path="data/fixtures.csv"):
