@@ -191,3 +191,25 @@ def build_features(df):
     df = attach(df, "away", "AwayTeam")
 
     return df, ratings
+
+
+def feature_columns(features=None):
+    """Return the model feature columns in the expected order."""
+    return [
+        "home_elo",
+        "away_elo",
+        "elo_diff",
+        "h2h_games",
+        "h2h_home_winrate",
+        "h2h_avg_gd",
+        "home_form_GF",
+        "home_form_GA",
+        "home_form_SOT",
+        "home_form_SOTA",
+        "home_form_Pts",
+        "away_form_GF",
+        "away_form_GA",
+        "away_form_SOT",
+        "away_form_SOTA",
+        "away_form_Pts"
+    ]
