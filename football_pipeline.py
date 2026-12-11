@@ -43,34 +43,31 @@ def load_played(folder="data/raw"):
             f"Items in the project root: {sorted(os.listdir(base))}"
         )
 
-    tables = []
+       tables = []
+
     for f in files:
-        data = pd.read_csv(f, encoding="latin-1").reindex(columns=KEEP)
+        data = pd.read_csv(f, encoding="latin-1")
+
+        print("FILE:", os.path.basename(f))
+        print("ROWS BEFORE FILTER:", len(data))
+        print("COLUMNS FOUND:", data.columns.tolist())
+
+        data.columns = (
+            data.columns.astype(str)
+            .str.strip()
+            .str.replace("\ufeff", "", regex=False)
+        )
+
+        data = data.reindex(columns=KEEP)
+
+        print("ROWS AFTER FILTER:", len(data))
+        print("PLAYED ROWS:", data.dropna(
+            subset=["FTR", "HomeTeam"]
+        ).shape[0])
+
         tables.append(data.dropna(subset=["FTR", "HomeTeam"]))
 
     df = pd.concat(tables, ignore_index=True)
-
-    print("DIV VALUES:", sorted(df["Div"].dropna().astype(str).unique()))
-
-    df["Div"] = df["Div"].astype(str).str.strip()
-    print("ACTUAL DIV CODES:", df["Div"].value_counts().to_dict())
-    df["League"] = df["Div"].map(LEAGUE_NAMES)
-
-    
-    print("UNMATCHED DIV:", sorted(
-        set(df["Div"].dropna()) - set(LEAGUE_NAMES.keys())
-    ))
-
-    df = df.dropna(subset=["League"])
-    print("MATCHES AFTER LEAGUE FILTER:", len(df))
-    print("COLUMNS:", df.columns.tolist())
-
-    df["Date"] = pd.to_datetime(df["Date"], dayfirst=True, format="mixed")
-    df = df.drop_duplicates(subset=["Date", "HomeTeam", "AwayTeam"])
-    df["FTHG"] = df["FTHG"].astype(int)
-    df["FTAG"] = df["FTAG"].astype(int)
-
-    return df.sort_values("Date").reset_index(drop=True)
 
 def load_fixtures(path="data/fixtures.csv"):
     """Read upcoming matches (no results yet). Returns None if no file."""
