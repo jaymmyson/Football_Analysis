@@ -53,24 +53,21 @@ def load_played(folder="data/raw"):
     print("ACTUAL DIV CODES:", df["Div"].value_counts().to_dict())
     df["League"] = df["Div"].map(LEAGUE_NAMES)
 
-
-
     
     print("UNMATCHED DIV:", sorted(
         set(df["Div"].dropna()) - set(LEAGUE_NAMES.keys())
     ))
 
-    df = df.dropna(subset=["League"])
-    print("MATCHES AFTER LEAGUE FILTER:", len(df))
-print("COLUMNS:", df.columns.tolist())
+        df = df.dropna(subset=["League"])
+        print("MATCHES AFTER LEAGUE FILTER:", len(df))
+        print("COLUMNS:", df.columns.tolist())
+
         df["Date"] = pd.to_datetime(df["Date"], dayfirst=True, format="mixed")
         df = df.drop_duplicates(subset=["Date", "HomeTeam", "AwayTeam"])
         df["FTHG"] = df["FTHG"].astype(int)
         df["FTAG"] = df["FTAG"].astype(int)
 
         return df.sort_values("Date").reset_index(drop=True)
-
-
 
 def load_fixtures(path="data/fixtures.csv"):
     """Read upcoming matches (no results yet). Returns None if no file."""
