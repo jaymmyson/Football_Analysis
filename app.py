@@ -56,6 +56,8 @@ def get_ratings_table():
     ).reset_index(drop=True)
 
 
+
+
 @st.cache_resource(ttl=600)   # cache_resource is for objects like models
 def get_model():
     try:
