@@ -34,13 +34,14 @@ def load_played(folder="data/raw"):
             if name.lower().endswith(".csv"):
                 files.append(os.path.join(root, name))
 
+    print("RAW DATA FOLDER:", folder_path)
+    print("CSV FILES FOUND:", files)
+
     if not files:
         raise FileNotFoundError(
             f"No CSV files found in '{folder_path}'. "
             f"Items in the project root: {sorted(os.listdir(base))}"
         )
-        print("RAW DATA FOLDER:", folder_path)
-        print("CSV FILES FOUND:", files)
 
     tables = []
     for f in files:
