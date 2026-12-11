@@ -22,8 +22,9 @@ def season_of(d):
     return d.year if d.month >= 7 else d.year - 1
 
 
+
 def load_played(folder="data/raw"):
-    """Read every CSV in the folder -> one clean table of PLAYED matches."""
+    """Read every CSV in the folder and return clean played matches."""
 
     base = os.path.dirname(os.path.abspath(__file__))
     folder_path = os.path.join(base, folder)
@@ -39,18 +40,16 @@ def load_played(folder="data/raw"):
 
     if not files:
         raise FileNotFoundError(
-            f"No CSV files found in '{folder_path}'. "
-            f"Items in the project root: {sorted(os.listdir(base))}"
+            f"No CSV files found in '{folder_path}'"
         )
 
-       tables = []
+    tables = []
 
     for f in files:
         data = pd.read_csv(f, encoding="latin-1")
 
         print("FILE:", os.path.basename(f))
         print("ROWS BEFORE FILTER:", len(data))
-        print("COLUMNS FOUND:", data.columns.tolist())
 
         data.columns = (
             data.columns.astype(str)
@@ -60,14 +59,32 @@ def load_played(folder="data/raw"):
 
         data = data.reindex(columns=KEEP)
 
-        print("ROWS AFTER FILTER:", len(data))
-        print("PLAYED ROWS:", data.dropna(
-            subset=["FTR", "HomeTeam"]
-        ).shape[0])
+        played = data.dropna(subset=["FTR", "HomeTeam"])
 
-        tables.append(data.dropna(subset=["FTR", "HomeTeam"]))
+        print("PLAYED ROWS:", len(played))
+
+        tables.append(played)
 
     df = pd.concat(tables, ignore_index=True)
+
+    df["Div"] = df["Div"].astype(str).str.strip()
+    df["League"] = df["Div"].map(LEAGUE_NAMES)
+
+    df = df.dropna(subset=["League"])
+
+    df["Date"] = pd.to_datetime(
+        df["Date"], dayfirst=True, format="mixed"
+    )
+
+    df = df.drop_duplicates(
+        subset=["Date", "HomeTeam", "AwayTeam"]
+    )
+
+    df["FTHG"] = df["FTHG"].astype(int)
+    df["FTAG"] = df["FTAG"].astype(int)
+
+    return df.sort_values("Date").reset_index(drop=True)
+
 
 def load_fixtures(path="data/fixtures.csv"):
     """Read upcoming matches (no results yet). Returns None if no file."""
