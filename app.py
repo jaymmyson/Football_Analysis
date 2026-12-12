@@ -34,6 +34,12 @@ def get_ratings_table():
     st.write("DEBUG: Played matches loaded:", len(played))
     st.write("DEBUG: Available columns:", played.columns.tolist())
 
+    st.write("DEBUG: Rows before build_features:", len(played))
+    st.write("DEBUG: FTR values:", played["FTR"].value_counts(dropna=False).to_dict())
+    st.write("DEBUG: Columns:", played.columns.tolist())
+
+_, ratings = build_features(played)
+
     _, ratings = build_features(played)
 
     home_teams = played[["League", "HomeTeam"]].rename(
