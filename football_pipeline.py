@@ -77,6 +77,9 @@ def load_played(folder="data/raw"):
 
     df["Div"] = df["Div"].astype(str).str.strip()
     df["League"] = df["Div"].map(LEAGUE_NAMES)
+    print("DIV VALUES:", df["Div"].value_counts(dropna=False).to_dict())
+    print("LEAGUE VALUES:", df["League"].value_counts(dropna=False).to_dict())
+    print("LEAGUE NAMES MAP:", LEAGUE_NAMES)
 
     df = df.dropna(subset=["League"])
 
