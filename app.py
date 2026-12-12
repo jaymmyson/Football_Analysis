@@ -25,7 +25,6 @@ MODEL_PATH = "models/latest.joblib"
 def get_played():
     return load_played()
 
-
 @st.cache_data(ttl=600)
 def get_ratings_table():
     """Return current team ratings organised by league."""
