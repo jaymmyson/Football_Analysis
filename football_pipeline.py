@@ -61,11 +61,12 @@ def load_played(folder="data/raw"):
         print("FILE:", os.path.basename(f))
         print("ROWS BEFORE FILTER:", len(data))
 
-        data.columns = (
-            data.columns.astype(str)
-            .str.strip()
-            .str.replace("\ufeff", "", regex=False)
-        )
+    data.columns = (
+        data.columns.astype(str)
+        .str.strip()
+        .str.replace("\ufeff", "", regex=False)
+        .str.replace("ï»¿", "", regex=False)
+    )
 
         data = data.reindex(columns=KEEP)
 
