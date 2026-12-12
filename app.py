@@ -38,8 +38,6 @@ def get_ratings_table():
     st.write("DEBUG: FTR values:", played["FTR"].value_counts(dropna=False).to_dict())
     st.write("DEBUG: Columns:", played.columns.tolist())
 
-_, ratings = build_features(played)
-
     _, ratings = build_features(played)
 
     home_teams = played[["League", "HomeTeam"]].rename(
