@@ -55,6 +55,8 @@ def load_played(folder="data/raw"):
 
     for f in files:
         data = pd.read_csv(f, encoding="latin-1")
+        print("ORIGINAL COLUMNS:", os.path.basename(f), data.columns.tolist()[:8])
+        print("FIRST DIV VALUES:", data.iloc[:3, 0].tolist())
 
         print("FILE:", os.path.basename(f))
         print("ROWS BEFORE FILTER:", len(data))
