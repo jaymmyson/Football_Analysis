@@ -29,11 +29,19 @@ def load_played(folder="data/raw"):
     base = os.path.dirname(os.path.abspath(__file__))
     folder_path = os.path.join(base, folder)
 
-    files = []
-    for root, _, names in os.walk(folder_path):
-        for name in names:
-            if name.lower().endswith(".csv"):
-                files.append(os.path.join(root, name))
+  league_files = [
+    "Bundesliga.csv",
+    "E0.csv",
+    "Laliga.csv",
+    "Ligue1.csv",
+    "SerieA.csv"
+]
+
+files = [
+    os.path.join(folder_path, name)
+    for name in league_files
+    if os.path.isfile(os.path.join(folder_path, name))
+]
 
     print("RAW DATA FOLDER:", folder_path)
     print("CSV FILES FOUND:", files)
