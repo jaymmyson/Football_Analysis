@@ -29,6 +29,7 @@ def get_played():
 def get_ratings_table():
     """Return current team ratings organised by league."""
     played = get_played()
+    st.write("DEBUG: Direct loader rows:", len(load_played()))
 
     st.write("DEBUG: Played matches loaded:", len(played))
     st.write("DEBUG: Available columns:", played.columns.tolist())
